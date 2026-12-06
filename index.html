@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ferreñafe Saludable en Movimiento - App de Salud Local</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brandBlue: '#004B87',
+                        brandSky: '#0088CE',
+                        brandLime: '#7AC143',
+                        brandOrange: '#F37021',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top left, #e6f4fc 0%, #f1f8eb 50%, #eef2f6 100%);
+        }
+        /* Scrollbar oculta o sutil dentro del teléfono */
+        .phone-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .phone-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .phone-scroll::-webkit-scrollbar-thumb {
+            background-color: rgba(0, 75, 135, 0.2);
+            border-radius: 20px;
+        }
+        /* Animaciones suaves de transición */
+        .fade-slide-in {
+            animation: fadeSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        /* Pulso para pines en el mapa y estado en línea */
+        @keyframes pulseRing {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            100% { transform: scale(2.1); opacity: 0; }
+        }
+        .pulse-marker::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 9999px;
+            background-color: currentColor;
+            animation: pulseRing 1.8s infinite;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 md:p-6 text-slate-800 select-none">
+
+    <!-- Barra Superior de Control de Presentación / Paso a Paso (Externa al marco móvil para fácil demostración) -->
+    <header class="w-full max-w-xl mb-3 bg-white/90 backdrop-blur-md rounded-2xl shadow-sm border border-slate-200/80 p-2.5 sm:p-3">
+        <div class="flex items-center justify-between gap-2 mb-2 px-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#004B87] flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#7AC143]"></span>
+                Recorrido Interactivo Paso a Paso
+            </span>
+            <span id="step-counter-label" class="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                Pantalla 1 de 5
+            </span>
+        </div>
+
+        <!-- Indicador visual de los 5 pasos -->
+        <div class="grid grid-cols-5 gap-1 sm:gap-1.5" id="top-stepper">
+            <button onclick="goToStep(0)" data-step-btn="0" class="step-pill flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] mb-0.5 font-bold">★</span>
+                <span class="truncate w-full text-center">Bienvenida</span>
+            </button>
+            <button onclick="goToStep(1)" data-step-btn="1" class="step-pill flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] mb-0.5 font-bold">1</span>
+                <span class="truncate w-full text-center">1. Cita</span>
+            </button>
+            <button onclick="goToStep(2)" data-step-btn="2" class="step-pill flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] mb-0.5 font-bold">2</span>
+                <span class="truncate w-full text-center">2. Transporte</span>
+            </button>
+            <button onclick="goToStep(3)" data-step-btn="3" class="step-pill flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] mb-0.5 font-bold">3</span>
+                <span class="truncate w-full text-center">3. Orientación</span>
+            </button>
+            <button onclick="goToStep(4)" data-step-btn="4" class="step-pill flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] mb-0.5 font-bold">4</span>
+                <span class="truncate w-full text-center">4. Consulta</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal: Marco de Teléfono Móvil Centrado y Adaptable -->
+    <main class="relative w-full max-w-[410px] h-[740px] sm:h-[780px] bg-white rounded-[2.6rem] shadow-[0_24px_60px_-15px_rgba(0,75,135,0.28)] border-[8px] border-slate-900 flex flex-col overflow-hidden">
+        
+        <!-- Barra de estado del teléfono (Status Bar + Notch) -->
+        <div class="bg-white px-6 pt-2.5 pb-1.5 flex items-center justify-between text-xs font-semibold text-slate-800 shrink-0 z-20">
+            <span>9:41</span>
+            <!-- Isla dinámica / Notch decorativo -->
+            <div class="w-24 h-5 bg-slate-900 rounded-full flex items-center justify-end px-2">
+                <div class="w-2 h-2 rounded-full bg-slate-700"></div>
+            </div>
+            <div class="flex items-center gap-1.5 text-slate-700">
+                <i data-lucide="signal" class="w-3.5 h-3.5"></i>
+                <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+                <i data-lucide="battery-charging" class="w-4 h-4 text-[#7AC143]"></i>
+            </div>
+        </div>
+
+        <!-- Encabezado Contextual de la App (Oculto en Bienvenida para lucir el logo grande primero) -->
+        <div id="app-top-header" class="hidden bg-[#004B87] text-white px-4 py-3 flex items-center justify-between shrink-0 shadow-sm z-10">
+            <div class="flex items-center gap-2.5">
+                <button onclick="prevStep()" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 transition active:scale-95" title="Anterior">
+                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span id="header-badge" class="text-[10px] font-bold uppercase tracking-wider bg-[#7AC143] text-[#004B87] px-2 py-0.5 rounded-full">Paso 1</span>
+                        <span class="text-[11px] text-sky-200">Ferreñafe</span>
+                    </div>
+                    <h1 id="header-title" class="text-base font-bold leading-tight">Separar Cita</h1>
+                </div>
+            </div>
+            <!-- Mini logotipo en el header -->
+            <button onclick="goToStep(0)" class="w-9 h-9 rounded-full bg-white p-0.5 shadow-sm flex items-center justify-center hover:scale-105 transition" title="Ir al Inicio">
+                <svg viewBox="0 0 200 200" class="w-full h-full">
+                    <circle cx="100" cy="100" r="95" fill="#ffffff"/>
+                    <path d="M 45 100 A 55 55 0 0 1 130 54 L 105 90 L 60 115 Z" fill="#7AC143"/>
+                    <path d="M 55 140 Q 85 120 82 95 T 122 56" fill="none" stroke="#0088CE" stroke-width="14" stroke-linecap="round"/>
+                    <path d="M 142 62 C 132 50, 114 56, 114 72 C 114 88, 142 104, 142 104 C 142 104, 170 88, 170 72 C 170 56, 152 50, 142 62 Z" fill="#F37021"/>
+                    <circle cx="103" cy="82" r="9" fill="#004B87"/>
+                    <path d="M 92 108 L 104 94 L 116 112 M 104 94 L 98 122 L 84 138 M 102 118 L 118 136" stroke="#004B87" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- ÁREA DE CONTENIDO DINÁMICO DE LAS 5 PANTALLAS -->
+        <div id="screen-container" class="flex-1 overflow-y-auto phone-scroll bg-slate-50/70 relative">
+
+            <!-- ===================================================================== -->
+            <!-- PANTALLA 0: BIENVENIDA (INICIO CON LOGOTIPO PRIMERO)                  -->
+            <!-- ===================================================================== -->
+            <section id="screen-0" class="screen-view min-h-full flex flex-col justify-between p-5 pb-6 bg-gradient-to-b from-white via-[#f5fbff] to-[#eef8e6] fade-slide-in">
+                
+                <!-- Badge superior de identidad local -->
+                <div class="flex justify-center pt-1">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#004B87]/10 text-[#004B87] text-xs font-semibold">
+                        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#F37021]"></i>
+                        Provincia de Ferreñafe • Lambayeque
+                    </span>
+                </div>
+
+                <!-- LOGOTIPO CIRCULAR PRINCIPAL 'FERREÑAFE SALUDABLE EN MOVIMIENTO' -->
+                <div class="flex flex-col items-center my-2">
+                    <div class="relative w-56 h-56 sm:w-60 sm:h-60 rounded-full bg-white shadow-[0_12px_35px_rgba(0,75,135,0.14)] border border-slate-100 p-2 flex items-center justify-center">
+                        <!-- SVG fiel al logotipo proporcionado -->
+                        <svg viewBox="0 0 300 300" class="w-full h-full overflow-visible" aria-label="Logotipo Ferreñafe Saludable en Movimiento">
+                            <defs>
+                                <!-- Arco superior para FERREÑAFE -->
+                                <path id="topArc" d="M 46,150 A 104,104 0 1,1 254,150" />
+                                <!-- Arco inferior para SALUDABLE EN MOVIMIENTO -->
+                                <path id="bottomArc" d="M 42,162 A 109,109 0 0,0 258,162" />
+                                <!-- Máscara circular interna para el mapa -->
+                                <clipPath id="innerMapClip">
+                                    <circle cx="150" cy="150" r="84" />
+                                </clipPath>
+                            </defs>
+
+                            <!-- Fondo blanco limpio -->
+                            <circle cx="150" cy="150" r="144" fill="#ffffff" />
+
+                            <!-- Texto curvo superior: FERREÑAFE -->
+                            <text fill="#004B87" font-family="Inter, sans-serif" font-weight="800" font-size="27" letter-spacing="3.5">
+                                <textPath href="#topArc" startOffset="48%" text-anchor="middle">FERREÑAFE</textPath>
+                            </text>
+
+                            <!-- Puntos verdes laterales -->
+                            <circle cx="44" cy="152" r="6.5" fill="#7AC143" />
+                            <circle cx="256" cy="152" r="6.5" fill="#7AC143" />
+
+                            <!-- Texto curvo inferior: SALUDABLE EN MOVIMIENTO -->
+                            <text fill="#004B87" font-family="Inter, sans-serif" font-weight="800" font-size="16.2" letter-spacing="1.4">
+                                <textPath href="#bottomArc" startOffset="50%" text-anchor="middle">SALUDABLE EN MOVIMIENTO</textPath>
+                            </text>
+
+                            <!-- Contenido interno del círculo (Mapa verde, río/camino azul, ondas inferiores) -->
+                            <g clip-path="url(#innerMapClip)">
+                                <!-- Base verde lima izquierda (zonas y parques de Ferreñafe) -->
+                                <path d="M 55 60 L 185 60 L 155 125 L 115 165 L 60 185 Z" fill="#7AC143" />
+                                
+                                <!-- Calles blancas trazadas sobre el mapa verde -->
+                                <g stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" fill="none">
+                                    <path d="M 65 110 L 160 72" />
+                                    <path d="M 62 142 L 135 112" />
+                                    <path d="M 65 170 L 118 148" />
+                                    <path d="M 118 65 L 110 155" />
+                                    <path d="M 142 62 L 152 105" />
+                                    <path d="M 88 98 L 95 165" />
+                                </g>
+
+                                <!-- Camino / Ruta azul cielo serpenteante con líneas blancas discontinuas -->
+                                <path d="M 122 182 C 118 158, 92 146, 104 124 C 115 104, 146 96, 156 76 C 161 67, 174 66, 184 68" 
+                                      fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" />
+                                <path d="M 122 182 C 118 158, 92 146, 104 124 C 115 104, 146 96, 156 76 C 161 67, 174 66, 184 68" 
+                                      fill="none" stroke="#0088CE" stroke-width="15" stroke-linecap="round" />
+                                <path d="M 120 172 C 116 154, 96 144, 106 125 C 116 106, 145 98, 156 78 C 161 70, 170 69, 178 70" 
+                                      fill="none" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round" />
+
+                                <!-- Franja azul inferior izquierda (agua/sendero) -->
+                                <path d="M 75 215 Q 112 178 155 174 L 135 195 Q 108 205 92 225 Z" fill="#0088CE" />
+
+                                <!-- Franja verde lima inferior derecha -->
+                                <path d="M 125 224 Q 178 212 228 152 Q 222 204 172 228 Q 144 235 125 224 Z" fill="#7AC143" />
+                            </g>
+
+                            <!-- Curva naranja dinámica debajo del corazón -->
+                            <path d="M 178 182 Q 214 176 232 142 Q 224 166 184 173 Z" fill="#F37021" />
+
+                            <!-- Corazón Naranja de Salud a la derecha -->
+                            <path d="M 206 104 C 194 87, 170 93, 170 113 C 170 133, 206 154, 206 154 C 206 154, 242 133, 242 113 C 242 93, 218 87, 206 104 Z" 
+                                  fill="#F37021" stroke="#ffffff" stroke-width="3" />
+
+                            <!-- 4 Rayos de energía naranja junto al corazón -->
+                            <g stroke="#F37021" stroke-width="5" stroke-linecap="round">
+                                <line x1="234" y1="84" x2="237" y2="71" />
+                                <line x1="244" y1="90" x2="254" y2="79" />
+                                <line x1="251" y1="101" x2="264" y2="95" />
+                                <line x1="251" y1="114" x2="264" y2="118" />
+                            </g>
+
+                            <!-- Silueta de Persona Caminando en Movimiento (Centro) -->
+                            <!-- Aura blanca detrás de la silueta para contraste -->
+                            <circle cx="163" cy="117" r="9.5" fill="#ffffff" />
+                            <!-- Cabeza -->
+                            <circle cx="163" cy="117" r="7" fill="#004B87" />
+                            <!-- Sombra bajo los pies -->
+                            <ellipse cx="155" cy="196" rx="28" ry="3.5" transform="rotate(-12 155 196)" fill="#004B87" />
+                            <!-- Piernas (Azul oscuro #004B87) -->
+                            <path d="M 155 154 L 145 178 L 128 192" stroke="#004B87" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+                            <path d="M 163 154 L 173 176 L 186 190" stroke="#004B87" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+                            <!-- Torso y brazos en movimiento (Azul cielo #0088CE) -->
+                            <path d="M 158 131 L 154 155 L 166 155 L 168 132 Z" fill="#0088CE" stroke="#0088CE" stroke-width="4" stroke-linejoin="round" />
+                            <!-- Brazo izquierdo hacia atrás -->
+                            <path d="M 156 133 L 142 144 L 138 156" stroke="#0088CE" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+                            <!-- Brazo derecho hacia adelante -->
+                            <path d="M 166 133 L 176 146 L 189 148" stroke="#0088CE" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+                        </svg>
+                    </div>
+
+                    <!-- Título y Subtítulo Principal -->
+                    <h1 class="mt-4 text-2xl sm:text-[26px] font-extrabold text-[#004B87] text-center tracking-tight leading-tight">
+                        Ferreñafe Saludable
+                    </h1>
+                    <p class="mt-1 text-sm font-medium text-slate-600 text-center max-w-[260px]">
+                        Tu salud y bienestar en movimiento
+                    </p>
+                </div>
+
+                <!-- 3 Insignias de Confianza -->
+                <div class="grid grid-cols-3 gap-2 my-3">
+                    <div class="bg-white/95 border border-slate-200/80 rounded-2xl p-2.5 flex flex-col items-center text-center shadow-sm">
+                        <div class="w-8 h-8 rounded-xl bg-[#004B87]/10 text-[#004B87] flex items-center justify-center mb-1.5">
+                            <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-[11px] font-bold text-slate-700 leading-tight">Seguridad de tus datos</span>
+                    </div>
+                    <div class="bg-white/95 border border-slate-200/80 rounded-2xl p-2.5 flex flex-col items-center text-center shadow-sm">
+                        <div class="w-8 h-8 rounded-xl bg-[#7AC143]/15 text-[#4e8a20] flex items-center justify-center mb-1.5">
+                            <i data-lucide="hand-heart" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-[11px] font-bold text-slate-700 leading-tight">Fácil de usar</span>
+                    </div>
+                    <div class="bg-white/95 border border-slate-200/80 rounded-2xl p-2.5 flex flex-col items-center text-center shadow-sm">
+                        <div class="w-8 h-8 rounded-xl bg-[#0088CE]/15 text-[#0088CE] flex items-center justify-center mb-1.5">
+                            <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-[11px] font-bold text-slate-700 leading-tight">Acceso local</span>
+                    </div>
+                </div>
+
+                <!-- Accesos rápidos a los 4 servicios + Botón Principal Comenzar -->
+                <div class="space-y-3">
+                    <div class="bg-white/80 rounded-2xl p-2.5 border border-slate-200/70">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 px-1">Servicios disponibles</p>
+                        <div class="grid grid-cols-4 gap-1.5 text-center">
+                            <button onclick="goToStep(1)" class="p-1.5 rounded-xl hover:bg-sky-50 transition flex flex-col items-center gap-1 group">
+                                <span class="w-8 h-8 rounded-xl bg-[#0088CE]/15 text-[#0088CE] group-hover:bg-[#0088CE] group-hover:text-white flex items-center justify-center transition">
+                                    <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                                </span>
+                                <span class="text-[10px] font-semibold text-slate-700">1. Cita</span>
+                            </button>
+                            <button onclick="goToStep(2)" class="p-1.5 rounded-xl hover:bg-lime-50 transition flex flex-col items-center gap-1 group">
+                                <span class="w-8 h-8 rounded-xl bg-[#7AC143]/20 text-[#4e8a20] group-hover:bg-[#7AC143] group-hover:text-white flex items-center justify-center transition">
+                                    <i data-lucide="car" class="w-4 h-4"></i>
+                                </span>
+                                <span class="text-[10px] font-semibold text-slate-700">2. Movilidad</span>
+                            </button>
+                            <button onclick="goToStep(3)" class="p-1.5 rounded-xl hover:bg-orange-50 transition flex flex-col items-center gap-1 group">
+                                <span class="w-8 h-8 rounded-xl bg-[#F37021]/15 text-[#F37021] group-hover:bg-[#F37021] group-hover:text-white flex items-center justify-center transition">
+                                    <i data-lucide="compass" class="w-4 h-4"></i>
+                                </span>
+                                <span class="text-[10px] font-semibold text-slate-700">3. Centros</span>
+                            </button>
+                            <button onclick="goToStep(4)" class="p-1.5 rounded-xl hover:bg-blue-50 transition flex flex-col items-center gap-1 group">
+                                <span class="w-8 h-8 rounded-xl bg-[#004B87]/15 text-[#004B87] group-hover:bg-[#004B87] group-hover:text-white flex items-center justify-center transition">
+                                    <i data-lucide="video" class="w-4 h-4"></i>
+                                </span>
+                                <span class="text-[10px] font-semibold text-slate-700">4. Online</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button onclick="goToStep(1)" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#004B87] to-[#0088CE] hover:from-[#003b6b] hover:to-[#0073b0] text-white font-bold text-base shadow-lg shadow-[#004B87]/25 flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer">
+                        <span>Comenzar</span>
+                        <span class="text-lg leading-none">→</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- PANTALLA 1: PASO 1 - SEPARAR CITA                                     -->
+            <!-- ===================================================================== -->
+            <section id="screen-1" class="screen-view hidden p-4 pb-6 space-y-4 fade-slide-in">
+                <!-- Banner descriptivo -->
+                <div class="bg-gradient-to-r from-[#0088CE]/15 to-[#7AC143]/15 border border-[#0088CE]/20 rounded-2xl p-3 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-[#0088CE] text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-[#004B87]">Reserva tu atención médica</h2>
+                        <p class="text-xs text-slate-600">Elige centro de salud, fecha y especialidad en Ferreñafe.</p>
+                    </div>
+                </div>
+
+                <!-- Formulario de Reserva -->
+                <div id="appointment-form-card" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3.5">
+                    
+                    <!-- Selector de Establecimiento -->
+                    <div>
+                        <label class="block text-xs font-bold text-[#004B87] mb-1.5 flex items-center gap-1.5">
+                            <i data-lucide="building-2" class="w-3.5 h-3.5 text-[#0088CE]"></i>
+                            Establecimiento de Salud
+                        </label>
+                        <select id="cita-centro" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#0088CE] focus:bg-white transition">
+                            <option value="Hospital Referencial de Ferreñafe">Hospital Referencial de Ferreñafe</option>
+                            <option value="Centro de Salud Señor de la Justicia">Centro de Salud Señor de la Justicia</option>
+                            <option value="Posta Médica Pueblo Nuevo">Posta Médica Pueblo Nuevo</option>
+                            <option value="EsSalud Ferreñafe">EsSalud Ferreñafe</option>
+                        </select>
+                    </div>
+
+                    <!-- Selector de Especialidad -->
+                    <div>
+                        <label class="block text-xs font-bold text-[#004B87] mb-1.5 flex items-center gap-1.5">
+                            <i data-lucide="stethoscope" class="w-3.5 h-3.5 text-[#7AC143]"></i>
+                            Especialidad Médica
+                        </label>
+                        <select id="cita-especialidad" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#0088CE] focus:bg-white transition">
+                            <option value="Medicina General">Medicina General</option>
+                            <option value="Pediatría">Pediatría</option>
+                            <option value="Obstetricia">Obstetricia</option>
+                            <option value="Odontología">Odontología</option>
+                            <option value="Nutrición">Nutrición</option>
+                        </select>
+                    </div>
+
+                    <!-- Calendario Interactivo Diciembre 2026 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="text-xs font-bold text-[#004B87] flex items-center gap-1.5">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#F37021]"></i>
+                                Fecha de Atención
+                            </label>
+                            <span class="text-xs font-bold text-white bg-[#004B87] px-2.5 py-0.5 rounded-full">Diciembre 2026</span>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
+                            <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 mb-1.5">
+                                <span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span>
+                            </div>
+                            <!-- Diciembre 2026 empieza en Martes (1 Dic = Mar) -->
+                            <div id="calendar-grid" class="grid grid-cols-7 gap-1 text-center text-xs font-semibold">
+                                <!-- Se genera dinámicamente por JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Selector de Hora -->
+                    <div>
+                        <label class="block text-xs font-bold text-[#004B87] mb-1.5 flex items-center gap-1.5">
+                            <i data-lucide="clock" class="w-3.5 h-3.5 text-[#0088CE]"></i>
+                            Horario Disponible
+                        </label>
+                        <div id="time-slots" class="grid grid-cols-4 gap-1.5">
+                            <button type="button" onclick="selectTime(this, '08:30 AM')" class="time-btn py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:border-[#0088CE] transition">08:30 AM</button>
+                            <button type="button" onclick="selectTime(this, '10:00 AM')" class="time-btn py-2 rounded-xl border-2 border-[#0088CE] bg-[#0088CE]/10 text-xs font-bold text-[#004B87] transition">10:00 AM</button>
+                            <button type="button" onclick="selectTime(this, '11:30 AM')" class="time-btn py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:border-[#0088CE] transition">11:30 AM</button>
+                            <button type="button" onclick="selectTime(this, '03:30 PM')" class="time-btn py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:border-[#0088CE] transition">03:30 PM</button>
+                        </div>
+                    </div>
+
+                    <!-- Nombre del Paciente -->
+                    <div>
+                        <label class="block text-xs font-bold text-[#004B87] mb-1">Nombre del Paciente</label>
+                        <input id="cita-paciente" type="text" value="María Elena Quispe" placeholder="Ingresa tus nombres" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#0088CE] focus:bg-white">
+                    </div>
+
+                    <!-- Botón Confirmar Cita -->
+                    <button type="button" onclick="confirmarCita()" class="w-full py-3 rounded-2xl bg-[#0088CE] hover:bg-[#0070ab] text-white font-bold text-sm shadow-md shadow-[#0088CE]/25 flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span>Confirmar Cita</span>
+                    </button>
+                </div>
+
+                <!-- Comprobante Digital con QR Simulado (Aparece al confirmar) -->
+                <div id="appointment-ticket" class="hidden bg-white rounded-2xl border-2 border-[#7AC143] shadow-md overflow-hidden fade-slide-in">
+                    <div class="bg-[#7AC143] text-white px-4 py-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="badge-check" class="w-5 h-5"></i>
+                            <span class="text-xs font-extrabold uppercase tracking-wide">Cita Médica Confirmada</span>
+                        </div>
+                        <span class="text-[11px] font-bold bg-white/20 px-2 py-0.5 rounded-full">#FER-2026</span>
+                    </div>
+                    <div class="p-4 flex items-center gap-3">
+                        <!-- Código QR SVG Simulado -->
+                        <div class="w-24 h-24 shrink-0 bg-slate-50 border border-slate-200 rounded-xl p-2 flex items-center justify-center">
+                            <svg viewBox="0 0 100 100" class="w-full h-full fill-[#004B87]">
+                                <rect x="8" y="8" width="26" height="26" rx="3" fill="none" stroke="#004B87" stroke-width="6"/>
+                                <rect x="15" y="15" width="12" height="12"/>
+                                <rect x="66" y="8" width="26" height="26" rx="3" fill="none" stroke="#004B87" stroke-width="6"/>
+                                <rect x="73" y="15" width="12" height="12"/>
+                                <rect x="8" y="66" width="26" height="26" rx="3" fill="none" stroke="#004B87" stroke-width="6"/>
+                                <rect x="15" y="73" width="12" height="12"/>
+                                <rect x="44" y="10" width="8" height="8"/><rect x="44" y="26" width="12" height="8"/>
+                                <rect x="10" y="44" width="14" height="8"/><rect x="32" y="44" width="8" height="14"/>
+                                <rect x="48" y="46" width="14" height="14" fill="#F37021"/>
+                                <rect x="70" y="44" width="8" height="16"/><rect x="84" y="48" width="8" height="10"/>
+                                <rect x="44" y="68" width="10" height="10"/><rect x="62" y="66" width="14" height="8"/>
+                                <rect x="82" y="68" width="10" height="22"/><rect x="46" y="84" width="26" height="8"/>
+                            </svg>
+                        </div>
+                        <div class="space-y-1 text-xs flex-1 min-w-0">
+                            <p class="font-extrabold text-[#004B87] truncate" id="ticket-centro">Hospital Referencial</p>
+                            <p class="font-semibold text-[#0088CE]" id="ticket-especialidad">Medicina General</p>
+                            <p class="text-slate-600 flex items-center gap-1">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#F37021]"></i>
+                                <span id="ticket-fecha">10 Dic 2026 • 10:00 AM</span>
+                            </p>
+                            <p class="text-slate-500 truncate" id="ticket-paciente">Paciente: María Elena Quispe</p>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-4 py-2.5 border-t border-dashed border-slate-300 flex items-center justify-between gap-2">
+                        <button onclick="resetCita()" class="text-xs font-semibold text-slate-500 hover:text-[#004B87]">Modificar</button>
+                        <button onclick="goToStep(2)" class="text-xs font-bold text-white bg-[#F37021] hover:bg-[#d95f16] px-3 py-1.5 rounded-xl flex items-center gap-1 transition">
+                            <span>Ver Transporte al Centro</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- PANTALLA 2: PASO 2 - TRANSPORTE                                       -->
+            <!-- ===================================================================== -->
+            <section id="screen-2" class="screen-view hidden p-4 pb-6 space-y-3.5 fade-slide-in">
+                
+                <!-- Mapa Visual Estilizado de Ferreñafe con Ruta Trazada -->
+                <div class="relative w-full h-48 rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-[#eef6ea]">
+                    <svg viewBox="0 0 360 190" class="w-full h-full">
+                        <!-- Calles y manzanas de Ferreñafe -->
+                        <rect width="360" height="190" fill="#e9f5e1"/>
+                        <!-- Bloques urbanos -->
+                        <g fill="#ffffff" stroke="#d4e5cb" stroke-width="1.5">
+                            <rect x="20" y="18" width="65" height="42" rx="6"/>
+                            <rect x="105" y="15" width="75" height="45" rx="6"/>
+                            <rect x="200" y="18" width="60" height="40" rx="6"/>
+                            <rect x="275" y="20" width="65" height="45" rx="6"/>
+                            <rect x="22" y="78" width="60" height="45" rx="6"/>
+                            <rect x="105" y="78" width="70" height="42" rx="6"/>
+                            <rect x="195" y="75" width="68" height="46" rx="6"/>
+                            <rect x="280" y="82" width="60" height="42" rx="6"/>
+                            <rect x="25" y="138" width="70" height="38" rx="6"/>
+                            <rect x="115" y="136" width="80" height="40" rx="6"/>
+                            <rect x="215" y="136" width="120" height="40" rx="6"/>
+                        </g>
+                        <!-- Canal Taymi / Acequia decorativa -->
+                        <path d="M 0 130 Q 175 118 360 132" fill="none" stroke="#bae6fd" stroke-width="6"/>
+                        <!-- Ruta óptima azul trazada -->
+                        <path d="M 65 152 L 95 152 L 95 68 L 268 68 L 268 44" fill="none" stroke="#0088CE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M 65 152 L 95 152 L 95 68 L 268 68 L 268 44" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"/>
+                        
+                        <!-- Punto de Partida (Origen) -->
+                        <circle cx="65" cy="152" r="8" fill="#7AC143" stroke="#ffffff" stroke-width="2.5"/>
+                        <text x="42" y="172" font-size="9" font-weight="700" fill="#004B87">Tu Ubicación</text>
+
+                        <!-- Vehículo / Unidad Médica en ruta -->
+                        <g transform="translate(155, 53)">
+                            <rect x="0" y="0" width="32" height="18" rx="5" fill="#ffffff" stroke="#004B87" stroke-width="2"/>
+                            <rect x="22" y="3" width="7" height="7" rx="1.5" fill="#bae6fd"/>
+                            <path d="M 9 5 V 13 M 5 9 H 13" stroke="#F37021" stroke-width="2.5" stroke-linecap="round"/>
+                            <circle cx="8" cy="18" r="3" fill="#004B87"/>
+                            <circle cx="24" cy="18" r="3" fill="#004B87"/>
+                        </g>
+
+                        <!-- Punto de Destino (Centro de Salud) -->
+                        <g transform="translate(268, 42)">
+                            <circle cx="0" cy="0" r="10" fill="#F37021" stroke="#ffffff" stroke-width="2.5"/>
+                            <path d="M 0 -4 V 4 M -4 0 H 4" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+                        </g>
+                        <rect x="235" y="10" width="112" height="18" rx="6" fill="#004B87"/>
+                        <text x="291" y="22" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">Centro de Salud Destino</text>
+                    </svg>
+                    <div class="absolute bottom-2 right-2 bg-white/95 backdrop-blur px-2.5 py-1 rounded-xl text-[11px] font-bold text-[#004B87] shadow-sm border border-slate-200">
+                        ⏱ 8 min • 2.1 km
+                    </div>
+                </div>
+
+                <!-- Selección de Origen y Destino -->
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 space-y-2.5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3 h-3 rounded-full bg-[#7AC143] shrink-0 ring-4 ring-[#7AC143]/20"></span>
+                        <div class="flex-1">
+                            <label class="block text-[10px] font-bold uppercase text-slate-400">Punto de Partida en Ferreñafe</label>
+                            <select id="transporte-origen" onchange="updateRouteEstimate()" class="w-full text-xs font-bold text-slate-800 bg-transparent border-b border-slate-200 py-1 focus:outline-none focus:border-[#0088CE]">
+                                <option value="Plaza de Armas de Ferreñafe">Plaza de Armas de Ferreñafe</option>
+                                <option value="Av. Tacna (Altura Mercado Central)">Av. Tacna (Altura Mercado Central)</option>
+                                <option value="Unidad Vecinal Señor de la Justicia">Unidad Vecinal Señor de la Justicia</option>
+                                <option value="Pueblo Nuevo - Parque Principal">Pueblo Nuevo - Parque Principal</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3 h-3 rounded-full bg-[#F37021] shrink-0 ring-4 ring-[#F37021]/20"></span>
+                        <div class="flex-1">
+                            <label class="block text-[10px] font-bold uppercase text-slate-400">Destino de Salud</label>
+                            <select id="transporte-destino" onchange="updateRouteEstimate()" class="w-full text-xs font-bold text-[#004B87] bg-transparent py-1 focus:outline-none">
+                                <option value="Hospital Referencial de Ferreñafe">Hospital Referencial de Ferreñafe</option>
+                                <option value="Centro de Salud Señor de la Justicia">Centro de Salud Señor de la Justicia</option>
+                                <option value="Posta Médica Pueblo Nuevo">Posta Médica Pueblo Nuevo</option>
+                                <option value="EsSalud Ferreñafe">EsSalud Ferreñafe</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Selector de Modo: Solicitar Traslado vs Rutas de Salud -->
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-solicitar-traslado" onclick="switchTransportMode('traslado')" class="py-2.5 px-3 rounded-2xl bg-[#0088CE] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+                        <i data-lucide="car-front" class="w-4 h-4"></i>
+                        <span>Solicitar traslado</span>
+                    </button>
+                    <button id="btn-rutas-salud" onclick="switchTransportMode('rutas')" class="py-2.5 px-3 rounded-2xl bg-[#004B87]/10 text-[#004B87] hover:bg-[#004B87]/20 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+                        <i data-lucide="route" class="w-4 h-4"></i>
+                        <span>Rutas de salud</span>
+                    </button>
+                </div>
+
+                <!-- Contenido Modo A: Solicitar Traslado Seguro -->
+                <div id="transport-mode-traslado" class="space-y-2.5">
+                    <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm space-y-2">
+                        <p class="text-[11px] font-bold text-slate-500 uppercase">Vehículos seguros registrados en Ferreñafe</p>
+                        
+                        <label class="flex items-center justify-between p-2.5 rounded-xl border-2 border-[#0088CE] bg-sky-50/50 cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <input type="radio" name="vehiculo" value="Mototaxi Formal Saludable (Placa M2-4819)" checked class="accent-[#0088CE]">
+                                <div>
+                                    <p class="text-xs font-bold text-[#004B87]">Mototaxi Seguro Empadronado</p>
+                                    <p class="text-[11px] text-slate-500">Asoc. Señor de la Justicia • Llega en 3 min</p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-extrabold text-[#0088CE]">S/ 3.00</span>
+                        </label>
+
+                        <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 hover:border-[#0088CE] cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <input type="radio" name="vehiculo" value="Auto Taxi Saludable (Placa T4K-912)" class="accent-[#0088CE]">
+                                <div>
+                                    <p class="text-xs font-bold text-[#004B87]">Auto Colectivo / Taxi Asistido</p>
+                                    <p class="text-[11px] text-slate-500">Ideal adulto mayor / gestante • Llega en 5 min</p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-extrabold text-[#0088CE]">S/ 6.00</span>
+                        </label>
+                    </div>
+
+                    <button onclick="solicitarViaje()" class="w-full py-3 rounded-2xl bg-[#7AC143] hover:bg-[#69ad35] text-white font-bold text-sm shadow-md shadow-[#7AC143]/25 flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer">
+                        <i data-lucide="navigation" class="w-4 h-4"></i>
+                        <span>Confirmar Unidad de Traslado</span>
+                    </button>
+
+                    <!-- Estado de viaje en tiempo real -->
+                    <div id="ride-status-box" class="hidden bg-[#004B87] text-white rounded-2xl p-3.5 shadow-md fade-slide-in">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[10px] font-bold uppercase tracking-wider bg-[#7AC143] text-[#004B87] px-2 py-0.5 rounded-full">Unidad en camino</span>
+                            <span class="text-xs font-bold text-sky-200">Llegada: 3 min</span>
+                        </div>
+                        <p id="ride-vehicle-info" class="text-xs font-bold">Mototaxi Formal Saludable</p>
+                        <p id="ride-route-info" class="text-[11px] text-sky-100 mt-0.5">Ruta: Plaza de Armas → Hospital Referencial</p>
+                        <div class="mt-2.5 pt-2 border-t border-white/15 flex items-center justify-between text-[11px]">
+                            <span class="flex items-center gap-1"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#7AC143]"></i> Conductor verificado</span>
+                            <button onclick="document.getElementById('ride-status-box').classList.add('hidden')" class="text-orange-300 font-semibold hover:underline">Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contenido Modo B: Rutas de Salud Locales -->
+                <div id="transport-mode-rutas" class="hidden space-y-2.5 fade-slide-in">
+                    <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm space-y-2.5">
+                        <div class="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50">
+                            <span class="px-2 py-1 rounded-lg bg-[#004B87] text-white text-[10px] font-extrabold shrink-0">Línea A</span>
+                            <div>
+                                <p class="text-xs font-bold text-slate-800">Ruta Centro – Hospital Referencial</p>
+                                <p class="text-[11px] text-slate-500">Av. Tacna → Calle Real → Hospital Referencial (Cada 10 min)</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50">
+                            <span class="px-2 py-1 rounded-lg bg-[#7AC143] text-white text-[10px] font-extrabold shrink-0">Línea B</span>
+                            <div>
+                                <p class="text-xs font-bold text-slate-800">Ruta Pueblo Nuevo – EsSalud</p>
+                                <p class="text-[11px] text-slate-500">Parque Pueblo Nuevo → Av. Batangrande → EsSalud (Cada 12 min)</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50">
+                            <span class="px-2 py-1 rounded-lg bg-[#F37021] text-white text-[10px] font-extrabold shrink-0">Ciclovía</span>
+                            <div>
+                                <p class="text-xs font-bold text-slate-800">Corredor Saludable Peatonal y Bici</p>
+                                <p class="text-[11px] text-slate-500">Alameda Ferreñafe → C.S. Señor de la Justicia (15 min a pie)</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- PANTALLA 3: PASO 3 - ORIENTACIÓN (MAPA Y DIRECTORIO LOCAL)            -->
+            <!-- ===================================================================== -->
+            <section id="screen-3" class="screen-view hidden p-4 pb-6 space-y-3 fade-slide-in">
+                
+                <!-- Barra de Búsqueda -->
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input id="orientacion-search" oninput="filterCenters()" type="text" placeholder="Buscar hospital, posta o farmacia en Ferreñafe..." class="w-full pl-9 pr-3 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-medium shadow-sm focus:outline-none focus:border-[#0088CE]">
+                </div>
+
+                <!-- Filtros por Tipo -->
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    <button onclick="setCenterFilter('todos', this)" class="filter-chip px-3 py-1 rounded-full text-xs font-bold bg-[#004B87] text-white shrink-0 cursor-pointer">Todos (4)</button>
+                    <button onclick="setCenterFilter('hospital', this)" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0 cursor-pointer">Hospitales</button>
+                    <button onclick="setCenterFilter('posta', this)" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0 cursor-pointer">Postas</button>
+                    <button onclick="setCenterFilter('farmacia', this)" class="filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0 cursor-pointer">Farmacias</button>
+                </div>
+
+                <!-- Mapa Interactivo de Ferreñafe con Pines -->
+                <div class="relative w-full h-44 rounded-2xl overflow-hidden border border-slate-200 bg-[#e6f3fa] shadow-sm">
+                    <svg viewBox="0 0 360 175" class="w-full h-full">
+                        <rect width="360" height="175" fill="#eaf4f8"/>
+                        <!-- Trama urbana de Ferreñafe -->
+                        <g fill="#ffffff" stroke="#d5e6ef" stroke-width="1.5">
+                            <rect x="18" y="15" width="75" height="45" rx="6"/>
+                            <rect x="108" y="15" width="85" height="45" rx="6"/>
+                            <rect x="208" y="15" width="132" height="45" rx="6"/>
+                            <rect x="18" y="74" width="75" height="42" rx="6"/>
+                            <rect x="108" y="74" width="85" height="42" rx="6"/>
+                            <rect x="208" y="74" width="132" height="42" rx="6"/>
+                            <rect x="18" y="128" width="150" height="35" rx="6"/>
+                            <rect x="185" y="128" width="155" height="35" rx="6"/>
+                        </g>
+                        <!-- Área verde Plaza de Armas -->
+                        <rect x="132" y="82" width="36" height="26" rx="5" fill="#7AC143" opacity="0.45"/>
+                        <text x="150" y="98" text-anchor="middle" font-size="7" font-weight="700" fill="#004B87">Plaza Armas</text>
+                    </svg>
+
+                    <!-- Tu ubicación actual en el mapa -->
+                    <div class="absolute left-[42%] top-[52%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+                        <span class="relative w-4 h-4 rounded-full bg-[#0088CE] border-2 border-white shadow pulse-marker text-[#0088CE]"></span>
+                    </div>
+
+                    <!-- Pin 1: Hospital Referencial -->
+                    <button onclick="highlightCenter(0)" title="Hospital Referencial" class="absolute left-[72%] top-[28%] -translate-x-1/2 -translate-y-1/2 group cursor-pointer">
+                        <span class="flex items-center justify-center w-7 h-7 rounded-full bg-[#F37021] text-white shadow-md border-2 border-white group-hover:scale-110 transition">
+                            <i data-lucide="hospital" class="w-3.5 h-3.5"></i>
+                        </span>
+                    </button>
+
+                    <!-- Pin 2: C.S. Señor de la Justicia -->
+                    <button onclick="highlightCenter(1)" title="C.S. Señor de la Justicia" class="absolute left-[24%] top-[34%] -translate-x-1/2 -translate-y-1/2 group cursor-pointer">
+                        <span class="flex items-center justify-center w-7 h-7 rounded-full bg-[#F37021] text-white shadow-md border-2 border-white group-hover:scale-110 transition">
+                            <i data-lucide="cross" class="w-3.5 h-3.5"></i>
+                        </span>
+                    </button>
+
+                    <!-- Pin 3: Posta Pueblo Nuevo -->
+                    <button onclick="highlightCenter(2)" title="Posta Médica Pueblo Nuevo" class="absolute left-[22%] top-[76%] -translate-x-1/2 -translate-y-1/2 group cursor-pointer">
+                        <span class="flex items-center justify-center w-7 h-7 rounded-full bg-[#7AC143] text-white shadow-md border-2 border-white group-hover:scale-110 transition">
+                            <i data-lucide="heart-pulse" class="w-3.5 h-3.5"></i>
+                        </span>
+                    </button>
+
+                    <!-- Pin 4: Botica / Farmacia Municipal -->
+                    <button onclick="highlightCenter(3)" title="Farmacia Salud Ferreñafe" class="absolute left-[68%] top-[74%] -translate-x-1/2 -translate-y-1/2 group cursor-pointer">
+                        <span class="flex items-center justify-center w-7 h-7 rounded-full bg-[#004B87] text-white shadow-md border-2 border-white group-hover:scale-110 transition">
+                            <i data-lucide="pill" class="w-3.5 h-3.5"></i>
+                        </span>
+                    </button>
+
+                    <span class="absolute bottom-2 left-2 bg-white/90 px-2 py-0.5 rounded-lg text-[10px] font-bold text-[#004B87] shadow-xs">
+                        Toca un pin para ver detalles
+                    </span>
+                </div>
+
+                <!-- Listado de Tarjetas de Centros de Salud -->
+                <div id="centers-list" class="space-y-2.5">
+                    <!-- Se renderiza por JavaScript -->
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- PANTALLA 4: PASO 4 - CONSULTAS EN LÍNEA                               -->
+            <!-- ===================================================================== -->
+            <section id="screen-4" class="screen-view hidden p-4 pb-6 space-y-3.5 fade-slide-in">
+                
+                <!-- Banner de Telemedicina -->
+                <div class="bg-gradient-to-r from-[#004B87] to-[#0088CE] text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase bg-white/15 px-2 py-0.5 rounded-full mb-1">
+                            <span class="w-2 h-2 rounded-full bg-[#7AC143] animate-pulse"></span>
+                            Telemedicina Ferreñafe
+                        </span>
+                        <h2 class="text-sm font-bold leading-snug">Habla con un especialista desde tu hogar</h2>
+                    </div>
+                    <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+                        <i data-lucide="stethoscope" class="w-6 h-6 text-[#7AC143]"></i>
+                    </div>
+                </div>
+
+                <!-- Vista Principal de Especialistas Disponibles -->
+                <div id="telehealth-directory" class="space-y-3">
+                    <!-- Especialista 1 -->
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm space-y-3">
+                        <div class="flex items-center gap-3">
+                            <!-- Avatar SVG Ilustrado Doctor -->
+                            <div class="w-14 h-14 rounded-2xl bg-sky-100 flex items-center justify-center shrink-0 overflow-hidden border border-sky-200">
+                                <svg viewBox="0 0 80 80" class="w-full h-full">
+                                    <rect width="80" height="80" fill="#e0f2fe"/>
+                                    <circle cx="40" cy="28" r="13" fill="#f1c27d"/>
+                                    <path d="M 27 24 Q 40 12 53 24 Q 52 15 40 14 Q 28 15 27 24 Z" fill="#1e293b"/>
+                                    <path d="M 16 76 C 16 54, 64 54, 64 76 Z" fill="#ffffff"/>
+                                    <path d="M 32 54 L 40 68 L 48 54" fill="#0088CE"/>
+                                    <path d="M 31 55 Q 31 66 40 66 Q 49 66 49 55" fill="none" stroke="#004B87" stroke-width="2.5"/>
+                                </svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="inline-flex items-center gap-1 text-[10px] font-bold text-[#4e8a20] bg-[#7AC143]/20 px-2 py-0.5 rounded-full">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#7AC143]"></span> En línea
+                                    </span>
+                                    <span class="text-[11px] font-bold text-amber-500">★ 4.9</span>
+                                </div>
+                                <h3 class="text-sm font-extrabold text-[#004B87] mt-1 truncate">Dr. Carlos Mendoza</h3>
+                                <p class="text-xs font-medium text-slate-500">Medicina General • CMP 64821</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="openDoctorChat('Dr. Carlos Mendoza', 'Medicina General')" class="py-2.5 px-3 rounded-xl bg-[#0088CE] hover:bg-[#0072ad] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+                                <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+                                <span>Iniciar Chat</span>
+                            </button>
+                            <button onclick="startDoctorCall('Dr. Carlos Mendoza', 'Medicina General')" class="py-2.5 px-3 rounded-xl bg-[#7AC143] hover:bg-[#68ab34] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+                                <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                                <span>Llamar ahora</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Especialista 2 -->
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm space-y-3">
+                        <div class="flex items-center gap-3">
+                            <!-- Avatar SVG Ilustrado Doctora -->
+                            <div class="w-14 h-14 rounded-2xl bg-orange-50 flex items-center justify-center shrink-0 overflow-hidden border border-orange-200">
+                                <svg viewBox="0 0 80 80" class="w-full h-full">
+                                    <rect width="80" height="80" fill="#fff7ed"/>
+                                    <path d="M 24 28 C 22 44, 24 52, 28 54 L 52 54 C 56 52, 58 44, 56 28 C 55 15, 25 15, 24 28 Z" fill="#334155"/>
+                                    <circle cx="40" cy="29" r="12.5" fill="#f1c27d"/>
+                                    <path d="M 16 76 C 16 54, 64 54, 64 76 Z" fill="#ffffff"/>
+                                    <path d="M 32 54 L 40 67 L 48 54" fill="#7AC143"/>
+                                    <path d="M 32 55 Q 32 65 40 65 Q 48 65 48 55" fill="none" stroke="#004B87" stroke-width="2.5"/>
+                                </svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="inline-flex items-center gap-1 text-[10px] font-bold text-[#4e8a20] bg-[#7AC143]/20 px-2 py-0.5 rounded-full">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#7AC143]"></span> En línea
+                                    </span>
+                                    <span class="text-[11px] font-bold text-amber-500">★ 5.0</span>
+                                </div>
+                                <h3 class="text-sm font-extrabold text-[#004B87] mt-1 truncate">Dra. Elena Ríos</h3>
+                                <p class="text-xs font-medium text-slate-500">Pediatría y Salud Familiar</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="openDoctorChat('Dra. Elena Ríos', 'Pediatría y Salud Familiar')" class="py-2.5 px-3 rounded-xl bg-[#0088CE] hover:bg-[#0072ad] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+                                <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+                                <span>Iniciar Chat</span>
+                            </button>
+                            <button onclick="startDoctorCall('Dra. Elena Ríos', 'Pediatría y Salud Familiar')" class="py-2.5 px-3 rounded-xl bg-[#7AC143] hover:bg-[#68ab34] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+                                <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                                <span>Llamar ahora</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MÓDULO INTERACTIVO DE CHAT MÉDICO EN LÍNEA -->
+                <div id="telehealth-chat-box" class="hidden bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden flex flex-col h-[390px] fade-slide-in">
+                    <div class="bg-[#004B87] text-white px-3.5 py-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#7AC143]"></span>
+                            <div>
+                                <p id="chat-doc-name" class="text-xs font-bold leading-tight">Dr. Carlos Mendoza</p>
+                                <p id="chat-doc-spec" class="text-[10px] text-sky-200">Consulta médica en vivo</p>
+                            </div>
+                        </div>
+                        <button onclick="closeTelehealthModal()" class="text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg font-semibold">Cerrar</button>
+                    </div>
+
+                    <!-- Mensajes del Chat -->
+                    <div id="chat-messages" class="flex-1 p-3 overflow-y-auto space-y-2.5 bg-slate-50 text-xs">
+                        <!-- Mensajes dinámicos -->
+                    </div>
+
+                    <!-- Respuestas Rápidas sobre síntomas -->
+                    <div class="px-2.5 py-1.5 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto">
+                        <button onclick="sendQuickSymptom('Tengo fiebre y dolor de garganta')" class="shrink-0 text-[10px] font-semibold bg-sky-50 text-[#004B87] border border-sky-200 px-2.5 py-1 rounded-full hover:bg-sky-100">🌡 Fiebre y garganta</button>
+                        <button onclick="sendQuickSymptom('Control de presión arterial')" class="shrink-0 text-[10px] font-semibold bg-lime-50 text-[#3e7018] border border-lime-200 px-2.5 py-1 rounded-full hover:bg-lime-100">❤️ Presión arterial</button>
+                        <button onclick="sendQuickSymptom('Consulta pediátrica')" class="shrink-0 text-[10px] font-semibold bg-orange-50 text-[#b84d0d] border border-orange-200 px-2.5 py-1 rounded-full hover:bg-orange-100">👶 Pediatría</button>
+                    </div>
+
+                    <!-- Input de texto -->
+                    <form onsubmit="handleChatSubmit(event)" class="p-2 bg-white border-t border-slate-200 flex items-center gap-1.5">
+                        <input id="chat-input" type="text" placeholder="Escribe tu consulta médica..." class="flex-1 text-xs bg-slate-100 rounded-xl px-3 py-2 focus:outline-none focus:bg-white focus:ring-1 focus:ring-[#0088CE]">
+                        <button type="submit" class="p-2 rounded-xl bg-[#0088CE] text-white hover:bg-[#0070ab] transition">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- MÓDULO SIMULADO DE VIDEOLLAMADA MÉDICA -->
+                <div id="telehealth-call-box" class="hidden bg-slate-900 text-white rounded-2xl overflow-hidden shadow-lg h-[390px] flex flex-col justify-between relative fade-slide-in">
+                    <!-- Fondo ilustrado de videollamada -->
+                    <div class="absolute inset-0 bg-gradient-to-b from-[#004B87] via-[#00345e] to-slate-900 flex flex-col items-center justify-center p-4">
+                        <div class="w-24 h-24 rounded-full bg-white/10 p-1.5 ring-4 ring-[#7AC143]/50 mb-3">
+                            <div class="w-full h-full rounded-full bg-sky-100 flex items-center justify-center overflow-hidden">
+                                <i data-lucide="user-round-check" class="w-12 h-12 text-[#004B87]"></i>
+                            </div>
+                        </div>
+                        <h3 id="call-doc-name" class="text-base font-extrabold">Dr. Carlos Mendoza</h3>
+                        <p id="call-doc-spec" class="text-xs text-sky-200">Medicina General • Ferreñafe</p>
+                        <span id="call-timer" class="mt-2 px-3 py-0.5 rounded-full bg-[#7AC143]/20 text-[#7AC143] text-xs font-mono font-bold">00:01</span>
+                    </div>
+
+                    <!-- Mini ventana cámara del paciente -->
+                    <div class="relative z-10 flex justify-between items-start p-3">
+                        <span class="text-[10px] font-bold bg-black/40 backdrop-blur px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span> HD En vivo
+                        </span>
+                        <div class="w-20 h-24 rounded-xl bg-slate-800 border-2 border-white/30 flex flex-col items-center justify-center text-[10px] text-slate-300 shadow-md">
+                            <i data-lucide="user" class="w-6 h-6 mb-1 text-sky-300"></i>
+                            <span>Tú (Paciente)</span>
+                        </div>
+                    </div>
+
+                    <!-- Controles de Videollamada (Micrófono, Cámara, Finalizar) -->
+                    <div class="relative z-10 p-4 bg-black/40 backdrop-blur-md flex items-center justify-center gap-4">
+                        <button id="btn-toggle-mic" onclick="toggleCallControl('mic')" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition cursor-pointer" title="Silenciar micrófono">
+                            <i data-lucide="mic" class="w-5 h-5"></i>
+                        </button>
+                        <button id="btn-toggle-cam" onclick="toggleCallControl('cam')" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition cursor-pointer" title="Alternar cámara">
+                            <i data-lucide="video" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="closeTelehealthModal()" class="px-5 h-11 rounded-full bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+                            <i data-lucide="phone-off" class="w-4 h-4"></i>
+                            <span>Finalizar</span>
+                        </button>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+
+        <!-- BARRA INFERIOR DE NAVEGACIÓN DE LA APP MÓVIL -->
+        <nav class="bg-white border-t border-slate-200 px-2 py-2 flex items-center justify-around shrink-0 z-20">
+            <button onclick="goToStep(0)" data-nav-idx="0" class="bottom-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl transition cursor-pointer">
+                <i data-lucide="home" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">Inicio</span>
+            </button>
+            <button onclick="goToStep(1)" data-nav-idx="1" class="bottom-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl transition cursor-pointer">
+                <i data-lucide="calendar-plus" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">1. Cita</span>
+            </button>
+            <button onclick="goToStep(2)" data-nav-idx="2" class="bottom-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl transition cursor-pointer">
+                <i data-lucide="car" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">2. Transporte</span>
+            </button>
+            <button onclick="goToStep(3)" data-nav-idx="3" class="bottom-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl transition cursor-pointer">
+                <i data-lucide="map-pin" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">3. Orientación</span>
+            </button>
+            <button onclick="goToStep(4)" data-nav-idx="4" class="bottom-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl transition cursor-pointer">
+                <i data-lucide="video" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">4. Consulta</span>
+            </button>
+        </nav>
+    </main>
+
+    <!-- Controles Inferiores de Navegación Paso a Paso (Anterior / Siguiente paso) -->
+    <footer class="w-full max-w-[410px] mt-3 flex items-center justify-between gap-3">
+        <button id="btn-prev-step" onclick="prevStep()" class="flex-1 py-2.5 px-4 rounded-2xl bg-white hover:bg-slate-50 text-[#004B87] font-bold text-xs sm:text-sm border border-slate-200 shadow-sm flex items-center justify-center gap-1.5 transition disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Anterior</span>
+        </button>
+        <button id="btn-next-step" onclick="nextStep()" class="flex-1 py-2.5 px-4 rounded-2xl bg-[#004B87] hover:bg-[#003866] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#004B87]/20 flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <span id="next-step-text">Siguiente paso</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+    </footer>
+
+    <!-- Notificación Toast Flotante (Reemplazo elegante de alert) -->
+    <div id="toast-notification" class="fixed bottom-5 right-5 z-50 hidden max-w-xs bg-[#004B87] text-white px-4 py-3 rounded-2xl shadow-xl border border-sky-400/30 flex items-center gap-2.5 text-xs font-semibold fade-slide-in">
+        <i data-lucide="info" class="w-4 h-4 text-[#7AC143] shrink-0"></i>
+        <span id="toast-message">Mensaje de notificación</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // ESTADO GLOBAL DE LA APLICACIÓN FERREÑAFE SALUDABLE EN MOVIMIENTO
+        // =========================================================================
+        let currentStep = 0; // 0: Bienvenida, 1: Cita, 2: Transporte, 3: Orientación, 4: Consulta
+        let selectedDay = 10; // Día seleccionado en Diciembre 2026
+        let selectedTime = '10:00 AM';
+        let currentCenterFilter = 'todos';
+        let callInterval = null;
+        let callSeconds = 0;
+        let micMuted = false;
+        let camOff = false;
+
+        const stepMetadata = [
+            { badge: 'Inicio', title: 'Ferreñafe Saludable', nextText: 'Ir al Paso 1: Cita' },
+            { badge: 'Paso 1 de 4', title: 'Separar Cita', nextText: 'Siguiente: Transporte' },
+            { badge: 'Paso 2 de 4', title: 'Transporte Seguro', nextText: 'Siguiente: Orientación' },
+            { badge: 'Paso 3 de 4', title: 'Orientación y Centros', nextText: 'Siguiente: Consulta' },
+            { badge: 'Paso 4 de 4', title: 'Consultas en Línea', nextText: 'Volver a Bienvenida' }
+        ];
+
+        // Datos reales/locales de centros de salud en Ferreñafe
+        const ferrenafeCenters = [
+            {
+                id: 0,
+                type: 'hospital',
+                badge: 'Hospital',
+                badgeColor: 'bg-[#F37021]/15 text-[#F37021]',
+                name: 'Hospital Referencial de Ferreñafe',
+                address: 'Av. Andrés Avelino Cáceres s/n, Ferreñafe',
+                hours: 'Emergencias 24h • Consultorios 7:30 AM - 7:00 PM',
+                distance: '1.4 km'
+            },
+            {
+                id: 1,
+                type: 'posta',
+                badge: 'Centro de Salud',
+                badgeColor: 'bg-[#0088CE]/15 text-[#0088CE]',
+                name: 'Centro de Salud Señor de la Justicia',
+                address: 'Calle Unión cuadra 4, Ferreñafe',
+                hours: 'Lun - Sáb: 7:00 AM - 7:00 PM',
+                distance: '850 m'
+            },
+            {
+                id: 2,
+                type: 'posta',
+                badge: 'Posta Médica',
+                badgeColor: 'bg-[#7AC143]/20 text-[#3f7516]',
+                name: 'Posta Médica Pueblo Nuevo',
+                address: 'Jr. Francisco Gonzales Burga 312, Pueblo Nuevo',
+                hours: 'Lun - Sáb: 8:00 AM - 2:00 PM',
+                distance: '1.9 km'
+            },
+            {
+                id: 3,
+                type: 'farmacia',
+                badge: 'Farmacia',
+                badgeColor: 'bg-[#004B87]/15 text-[#004B87]',
+                name: 'Farmacia Institucional Ferreñafe Salud',
+                address: 'Calle Santa Clara 420 (A 1 cuadra Plaza de Armas)',
+                hours: 'Abierto hoy hasta las 10:00 PM',
+                distance: '350 m'
+            }
+        ];
+
+        // =========================================================================
+        // NAVEGACIÓN ENTRE LAS 5 PANTALLAS
+        // =========================================================================
+        function goToStep(stepIndex) {
+            currentStep = stepIndex;
+
+            // Mostrar/ocultar pantallas
+            document.querySelectorAll('.screen-view').forEach((sec, idx) => {
+                if (idx === stepIndex) {
+                    sec.classList.remove('hidden');
+                    // Reiniciar animación suave
+                    sec.classList.remove('fade-slide-in');
+                    void sec.offsetWidth;
+                    sec.classList.add('fade-slide-in');
+                } else {
+                    sec.classList.add('hidden');
+                }
+            });
+
+            // Scroll arriba dentro del teléfono
+            document.getElementById('screen-container').scrollTop = 0;
+
+            // Encabezado interno del teléfono (oculto en bienvenida para protagonismo del logo)
+            const topHeader = document.getElementById('app-top-header');
+            if (stepIndex === 0) {
+                topHeader.classList.add('hidden');
+            } else {
+                topHeader.classList.remove('hidden');
+                document.getElementById('header-badge').textContent = stepMetadata[stepIndex].badge;
+                document.getElementById('header-title').textContent = stepMetadata[stepIndex].title;
+            }
+
+            // Actualizar stepper superior
+            document.getElementById('step-counter-label').textContent = `Pantalla ${stepIndex + 1} de 5`;
+            document.querySelectorAll('.step-pill').forEach((btn, idx) => {
+                const circle = btn.querySelector('span:first-child');
+                if (idx === stepIndex) {
+                    btn.className = 'step-pill flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-[#004B87] text-white shadow-sm transition-all cursor-pointer';
+                    circle.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[10px] mb-0.5 font-extrabold bg-[#7AC143] text-[#004B87]';
+                } else if (idx < stepIndex) {
+                    btn.className = 'step-pill flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-semibold bg-[#7AC143]/15 text-[#004B87] transition-all cursor-pointer';
+                    circle.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[10px] mb-0.5 font-bold bg-[#7AC143] text-white';
+                } else {
+                    btn.className = 'step-pill flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-medium bg-slate-100 text-slate-500 hover:bg-slate-200/70 transition-all cursor-pointer';
+                    circle.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[10px] mb-0.5 font-bold bg-white text-slate-500';
+                }
+            });
+
+            // Actualizar barra inferior del móvil
+            document.querySelectorAll('.bottom-nav-btn').forEach((btn, idx) => {
+                if (idx === stepIndex) {
+                    btn.className = 'bottom-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[#0088CE] bg-sky-50 transition cursor-pointer';
+                } else {
+                    btn.className = 'bottom-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-slate-400 hover:text-[#004B87] transition cursor-pointer';
+                }
+            });
+
+            // Actualizar botones externos Anterior / Siguiente paso
+            const prevBtn = document.getElementById('btn-prev-step');
+            prevBtn.disabled = (stepIndex === 0);
+            document.getElementById('next-step-text').textContent = stepMetadata[stepIndex].nextText;
+        }
+
+        function nextStep() {
+            if (currentStep < 4) {
+                goToStep(currentStep + 1);
+            } else {
+                goToStep(0);
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                goToStep(currentStep - 1);
+            }
+        }
+
+        // =========================================================================
+        // LÓGICA PASO 1: SEPARAR CITA (CALENDARIO DICIEMBRE 2026 Y TICKET QR)
+        // =========================================================================
+        function buildCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            // Diciembre 2026 empieza martes -> 1 espacio vacío el lunes
+            const emptyStart = document.createElement('span');
+            grid.appendChild(emptyStart);
+
+            for (let day = 1; day <= 31; day++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = day;
+                const isPast = day < 5; // Hoy es sábado 5 de dic 2026
+                const isSelected = day === selectedDay;
+
+                if (isPast) {
+                    btn.className = 'py-1.5 rounded-lg text-slate-300 cursor-not-allowed';
+                    btn.disabled = true;
+                } else if (isSelected) {
+                    btn.className = 'py-1.5 rounded-lg bg-[#0088CE] text-white font-extrabold shadow-xs cursor-pointer';
+                } else if (day === 5) {
+                    btn.className = 'py-1.5 rounded-lg bg-[#7AC143]/20 text-[#004B87] font-bold hover:bg-[#0088CE]/20 cursor-pointer';
+                } else {
+                    btn.className = 'py-1.5 rounded-lg text-slate-700 hover:bg-sky-100 cursor-pointer';
+                }
+
+                if (!isPast) {
+                    btn.onclick = () => {
+                        selectedDay = day;
+                        buildCalendar();
+                    };
+                }
+                grid.appendChild(btn);
+            }
+        }
+
+        function selectTime(btn, timeStr) {
+            selectedTime = timeStr;
+            document.querySelectorAll('.time-btn').forEach(b => {
+                b.className = 'time-btn py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:border-[#0088CE] transition';
+            });
+            btn.className = 'time-btn py-2 rounded-xl border-2 border-[#0088CE] bg-[#0088CE]/10 text-xs font-bold text-[#004B87] transition';
+        }
+
+        function confirmarCita() {
+            const centro = document.getElementById('cita-centro').value;
+            const especialidad = document.getElementById('cita-especialidad').value;
+            const paciente = document.getElementById('cita-paciente').value.trim() || 'Ciudadano Ferreñafano';
+
+            document.getElementById('ticket-centro').textContent = centro;
+            document.getElementById('ticket-especialidad').textContent = especialidad;
+            document.getElementById('ticket-fecha').textContent = `${selectedDay} Dic 2026 • ${selectedTime}`;
+            document.getElementById('ticket-paciente').textContent = `Paciente: ${paciente}`;
+
+            // Sincronizar destino de transporte automáticamente
+            const destSelect = document.getElementById('transporte-destino');
+            if (destSelect) destSelect.value = centro;
+
+            document.getElementById('appointment-ticket').classList.remove('hidden');
+            showToast('¡Cita médica reservada con éxito en Ferreñafe!');
+        }
+
+        function resetCita() {
+            document.getElementById('appointment-ticket').classList.add('hidden');
+        }
+
+        // =========================================================================
+        // LÓGICA PASO 2: TRANSPORTE SEGURO EN FERREÑAFE
+        // =========================================================================
+        function switchTransportMode(mode) {
+            const btnTraslado = document.getElementById('btn-solicitar-traslado');
+            const btnRutas = document.getElementById('btn-rutas-salud');
+            const boxTraslado = document.getElementById('transport-mode-traslado');
+            const boxRutas = document.getElementById('transport-mode-rutas');
+
+            if (mode === 'traslado') {
+                btnTraslado.className = 'py-2.5 px-3 rounded-2xl bg-[#0088CE] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer';
+                btnRutas.className = 'py-2.5 px-3 rounded-2xl bg-[#004B87]/10 text-[#004B87] hover:bg-[#004B87]/20 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer';
+                boxTraslado.classList.remove('hidden');
+                boxRutas.classList.add('hidden');
+            } else {
+                btnRutas.className = 'py-2.5 px-3 rounded-2xl bg-[#004B87] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer';
+                btnTraslado.className = 'py-2.5 px-3 rounded-2xl bg-[#0088CE]/10 text-[#0088CE] hover:bg-[#0088CE]/20 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer';
+                boxRutas.classList.remove('hidden');
+                boxTraslado.classList.add('hidden');
+            }
+        }
+
+        function updateRouteEstimate() {
+            const origen = document.getElementById('transporte-origen').value;
+            const destino = document.getElementById('transporte-destino').value;
+            const routeInfo = document.getElementById('ride-route-info');
+            if (routeInfo) {
+                routeInfo.textContent = `Ruta: ${origen} → ${destino}`;
+            }
+        }
+
+        function solicitarViaje() {
+            const origen = document.getElementById('transporte-origen').value;
+            const destino = document.getElementById('transporte-destino').value;
+            const selectedRadio = document.querySelector('input[name="vehiculo"]:checked');
+            const vehicleName = selectedRadio ? selectedRadio.value : 'Mototaxi Seguro Empadronado';
+
+            document.getElementById('ride-vehicle-info').textContent = vehicleName;
+            document.getElementById('ride-route-info').textContent = `Ruta: ${origen} → ${destino}`;
+            document.getElementById('ride-status-box').classList.remove('hidden');
+            showToast('Unidad de transporte seguro asignada.');
+        }
+
+        // =========================================================================
+        // LÓGICA PASO 3: ORIENTACIÓN Y CENTROS DE SALUD EN FERREÑAFE
+        // =========================================================================
+        function renderCenters(list) {
+            const container = document.getElementById('centers-list');
+            container.innerHTML = '';
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-center py-6 text-xs text-slate-500 bg-white rounded-2xl border border-slate-200">No se encontraron establecimientos con ese criterio.</div>`;
+                return;
+            }
+
+            list.forEach(item => {
+                const card = document.createElement('div');
+                card.id = `center-card-${item.id}`;
+                card.className = 'bg-white rounded-2xl p-3 border border-slate-200/90 shadow-xs transition-all space-y-2';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${item.badgeColor} mb-1">${item.badge}</span>
+                            <h3 class="text-xs sm:text-sm font-extrabold text-[#004B87] leading-snug">${item.name}</h3>
+                        </div>
+                        <span class="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg shrink-0">${item.distance}</span>
+                    </div>
+                    <div class="space-y-1 text-[11px] text-slate-600">
+                        <p class="flex items-center gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#F37021] shrink-0"></i> ${item.address}</p>
+                        <p class="flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-[#7AC143] shrink-0"></i> ${item.hours}</p>
+                    </div>
+                    <div class="pt-1 flex justify-end">
+                        <button onclick="navigateToCenter('${item.name}')" class="px-3 py-1.5 rounded-xl bg-[#0088CE]/10 hover:bg-[#0088CE] text-[#0088CE] hover:text-white font-bold text-[11px] flex items-center gap-1 transition cursor-pointer">
+                            <i data-lucide="navigation" class="w-3 h-3"></i>
+                            <span>Cómo llegar</span>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function setCenterFilter(type, btn) {
+            currentCenterFilter = type;
+            document.querySelectorAll('.filter-chip').forEach(c => {
+                c.className = 'filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0 cursor-pointer';
+            });
+            btn.className = 'filter-chip px-3 py-1 rounded-full text-xs font-bold bg-[#004B87] text-white shrink-0 cursor-pointer';
+            filterCenters();
+        }
+
+        function filterCenters() {
+            const query = document.getElementById('orientacion-search').value.toLowerCase().trim();
+            const filtered = ferrenafeCenters.filter(c => {
+                const matchesType = currentCenterFilter === 'todos' || c.type === currentCenterFilter;
+                const matchesText = c.name.toLowerCase().includes(query) || c.address.toLowerCase().includes(query);
+                return matchesType && matchesText;
+            });
+            renderCenters(filtered);
+        }
+
+        function highlightCenter(id) {
+            // Resetear filtro a todos para asegurar visibilidad
+            currentCenterFilter = 'todos';
+            document.getElementById('orientacion-search').value = '';
+            renderCenters(ferrenafeCenters);
+
+            const target = document.getElementById(`center-card-${id}`);
+            if (target) {
+                target.classList.add('ring-2', 'ring-[#F37021]', 'bg-orange-50/30');
+                target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                setTimeout(() => target.classList.remove('ring-2', 'ring-[#F37021]', 'bg-orange-50/30'), 2200);
+            }
+        }
+
+        function navigateToCenter(centerName) {
+            const destSelect = document.getElementById('transporte-destino');
+            // Si existe la opción en Transporte la selecciona, si no la agrega dinámicamente
+            let found = false;
+            for (let opt of destSelect.options) {
+                if (opt.value === centerName) {
+                    destSelect.value = centerName;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                const newOpt = new Option(centerName, centerName);
+                destSelect.add(newOpt);
+                destSelect.value = centerName;
+            }
+            updateRouteEstimate();
+            goToStep(2);
+            showToast(`Ruta trazada hacia: ${centerName}`);
+        }
+
+        // =========================================================================
+        // LÓGICA PASO 4: CONSULTAS EN LÍNEA (CHAT Y VIDEOLLAMADA)
+        // =========================================================================
+        function openDoctorChat(docName, docSpec) {
+            document.getElementById('telehealth-directory').classList.add('hidden');
+            document.getElementById('telehealth-call-box').classList.add('hidden');
+            const chatBox = document.getElementById('telehealth-chat-box');
+            chatBox.classList.remove('hidden');
+
+            document.getElementById('chat-doc-name').textContent = docName;
+            document.getElementById('chat-doc-spec').textContent = docSpec;
+
+            const messagesDiv = document.getElementById('chat-messages');
+            messagesDiv.innerHTML = `
+                <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-2.5 max-w-[85%] shadow-2xs">
+                    <p class="font-bold text-[#004B87] text-[11px] mb-0.5">${docName}</p>
+                    <p class="text-slate-700">¡Hola! Bienvenido a Telemedicina Ferreñafe Saludable. ¿En qué puedo orientarte hoy?</p>
+                </div>
+            `;
+        }
+
+        function sendQuickSymptom(text) {
+            appendUserMessage(text);
+            simulateDoctorReply(text);
+        }
+
+        function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+            appendUserMessage(text);
+            simulateDoctorReply(text);
+        }
+
+        function appendUserMessage(text) {
+            const messagesDiv = document.getElementById('chat-messages');
+            const bubble = document.createElement('div');
+            bubble.className = 'bg-[#0088CE] text-white rounded-2xl rounded-tr-none p-2.5 max-w-[82%] ml-auto shadow-2xs';
+            bubble.textContent = text;
+            messagesDiv.appendChild(bubble);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function simulateDoctorReply(userText) {
+            const messagesDiv = document.getElementById('chat-messages');
+            const lower = userText.toLowerCase();
+            let reply = 'Entiendo. Mantente hidratado y vigila tus síntomas. Si deseas evaluación presencial, puedes separar cita en el Hospital Referencial o C.S. Señor de la Justicia desde el Paso 1.';
+
+            if (lower.includes('fiebre') || lower.includes('garganta')) {
+                reply = 'Para fiebre y dolor de garganta: reposo, líquidos tibios y control de temperatura cada 6 horas. Si supera 38.5°C por más de 2 días, acude al Centro de Salud más cercano.';
+            } else if (lower.includes('presión') || lower.includes('presion')) {
+                reply = 'Te recomendamos medir tu presión en reposo durante 5 minutos. Evita exceso de sal y agenda tu control preventivo en el módulo "1. Cita".';
+            } else if (lower.includes('pediátrica') || lower.includes('pediatria') || lower.includes('niño')) {
+                reply = 'En atención infantil verificamos crecimiento, vacunas y síntomas respiratorios o digestivos. ¿Qué edad tiene el menor?';
+            }
+
+            setTimeout(() => {
+                const docBubble = document.createElement('div');
+                docBubble.className = 'bg-white border border-slate-200 rounded-2xl rounded-tl-none p-2.5 max-w-[85%] shadow-2xs fade-slide-in';
+                docBubble.innerHTML = `<p class="text-slate-700">${reply}</p>`;
+                messagesDiv.appendChild(docBubble);
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }, 550);
+        }
+
+        function startDoctorCall(docName, docSpec) {
+            document.getElementById('telehealth-directory').classList.add('hidden');
+            document.getElementById('telehealth-chat-box').classList.add('hidden');
+            const callBox = document.getElementById('telehealth-call-box');
+            callBox.classList.remove('hidden');
+
+            document.getElementById('call-doc-name').textContent = docName;
+            document.getElementById('call-doc-spec').textContent = `${docSpec} • Ferreñafe`;
+
+            callSeconds = 0;
+            clearInterval(callInterval);
+            callInterval = setInterval(() => {
+                callSeconds++;
+                const mins = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+                const secs = String(callSeconds % 60).padStart(2, '0');
+                document.getElementById('call-timer').textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function toggleCallControl(type) {
+            if (type === 'mic') {
+                micMuted = !micMuted;
+                const btn = document.getElementById('btn-toggle-mic');
+                btn.className = micMuted
+                    ? 'w-11 h-11 rounded-full bg-red-500/80 text-white flex items-center justify-center transition cursor-pointer'
+                    : 'w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition cursor-pointer';
+                showToast(micMuted ? 'Micrófono silenciado' : 'Micrófono activado');
+            } else {
+                camOff = !camOff;
+                const btn = document.getElementById('btn-toggle-cam');
+                btn.className = camOff
+                    ? 'w-11 h-11 rounded-full bg-red-500/80 text-white flex items-center justify-center transition cursor-pointer'
+                    : 'w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition cursor-pointer';
+                showToast(camOff ? 'Cámara pausada' : 'Cámara activada');
+            }
+        }
+
+        function closeTelehealthModal() {
+            clearInterval(callInterval);
+            document.getElementById('telehealth-chat-box').classList.add('hidden');
+            document.getElementById('telehealth-call-box').classList.add('hidden');
+            document.getElementById('telehealth-directory').classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // UTILIDAD: NOTIFICACIÓN TOAST
+        // =========================================================================
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast-notification');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // =========================================================================
+        // INICIALIZACIÓN AL CARGAR LA PÁGINA
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            buildCalendar();
+            renderCenters(ferrenafeCenters);
+            goToStep(0);
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
